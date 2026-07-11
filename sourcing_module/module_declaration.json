@@ -1,0 +1,21 @@
+{
+  "name": "google_maps_scraper",
+  "description": "google_maps_scraper: Uses SerpApi's Google Maps engine to search for companies matching the ICP's segment description (segment.free_text_qualifier, falling back to market.market) within each of the ICP's target geographies (segment.geos). For each result, extracts company_name and standardised_domain from the business listing, best-effort maps the country to a 2-letter geography code, and stores rating/reviews/phone/address/category/hours/description/coordinates as custom_fields. Does not use persona (job titles/seniority) since this module operates at company granularity only, and does not filter on company_sizes/fixed_signals/custom_signals since Google Maps has no native equivalent filters for those.",
+
+  "granularity": "company",
+
+  "segment_level_usage": "Consumes segment.free_text_qualifier as the search query and segment.geos to run one search per target geography. Does not use segment.company_sizes, segment.fixed_signals, or segment.custom_signals — Google Maps search has no native filter for employee count or hiring/custom signals, so these are not applicable to this data source.",
+
+  "refresh_type": "static",
+  "refresh_type_reasoning": "Physical businesses listed on Google Maps change infrequently compared to something like job postings. This module is intended to be re-run occasionally as a fresh full search per ICP rather than continuously polling for new leads. De-dupe (see dedupe_json below) already makes repeat runs safe — companies already surfaced for a given sourcing_config_id are silently skipped, so re-running only surfaces genuinely new listings.",
+
+  "state_schema": {
+    "state_schema": [],
+    "reasoning": "No custom App or Metadata state is declared for this module. There is no behavior-changing trait to track (unlike e.g. backfill_done for an incremental job scraper) — every run is the same kind of full search per ICP, and de-dupe alone is sufficient to make repeat runs safe. The automatic metadata fields (last_run_at, total_pushed, last_run_status), which the SOP already provides at the sourcing_config level, are sufficient for monitoring this module."
+  },
+
+  "dedupe_json": [
+    { "coalesce": ["standardised_domain", "company_linkedin_tag"] }
+  ],
+  "dedupe_reasoning": "Matches the SOP's own DiscoLike example. A result is treated as a duplicate (scoped to the same sourcing_config_id) if either its standardised_domain or its company_linkedin_tag already exists — since company_linkedin_tag is best-effort/nullable for this module (Google Maps rarely surfaces LinkedIn URLs), checking both fields catches more true duplicates than domain alone. Implemented in sourcing_module/db/supabase_client.py (is_duplicate)."
+}
